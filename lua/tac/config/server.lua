@@ -450,6 +450,9 @@ pStub.Register("Micromovement", {
 	commonly triggered by rapidfire scripts, although it can be triggered through
 	"double click" methods like butterfly clicking. 
 
+	Right mouse button will turn on a detection for right mouse button autoclickers,
+	commonly found in cheats like Odium.
+
 	While unlikely, any detection can still can be a false positive.
 --]]
 
@@ -463,6 +466,7 @@ pStub.Register("Autoclicker", {
 
 	Method = PUNISHMENT_KICK,
 	
+	RightMouseButton = false,
 	ResetOnFailure = false,
 	
 	Flags = true,
