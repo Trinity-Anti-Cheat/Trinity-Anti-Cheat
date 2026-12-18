@@ -28,12 +28,9 @@ include("tac/api.lua")
 MsgN("  Loading base")
 include("tac/base.lua")
 
-MsgN("  Caching resources")
--- ...
-
 --- Config ---
 
-TAC.Version = "0.3.2"
+TAC.Version = "0.3.4"
 TAC.Edition = "Release"
 
 MsgN("  Loading config")
@@ -46,6 +43,8 @@ AddCSLuaFile("includes/extensions/player_auth.lua")
 AddCSLuaFile("includes/extensions/coroutine.lua")
 AddCSLuaFile("includes/modules/concommand.lua")
 AddCSLuaFile("includes/modules/team.lua")
+AddCSLuaFile("includes/util/sql.lua")
+AddCSLuaFile("tac/pre-client.lua")
 AddCSLuaFile("tac/client.lua")
 
 --- External Libraries ---
@@ -140,7 +139,7 @@ MsgN(string.format(
 	TAC.Edition
 ))
 
-MsgN("\n  Open Source Software\n  github.com/ryanoutcome20/Trinity-Anti-Cheat")
+MsgN("\n  Open Source Software\n  github.com/Trinity-Anti-Cheat/Trinity-Anti-Cheat")
 
 Header()
 
