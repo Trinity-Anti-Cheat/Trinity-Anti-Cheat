@@ -620,11 +620,13 @@ do
     local string_sub = string.sub
 
     -- Context Structure
+    local MAX_DECODE_DEPTH = 64
     local context = {
         1,    -- index
         "",   -- bytes
         0,    -- bytes length
-        1 / 0 -- max size for decode (math.huge)
+        1 / 0,-- max size for decode (math.huge)
+        0     -- current nesting depth
     }
 
     local function peak_type(ctx)
@@ -840,35 +842,56 @@ do
     Decoder.read_double = read_double
 
     local function read_array(ctx, till)
+        local depth = ctx[5] + 1
+        if depth > MAX_DECODE_DEPTH then
+            return nil, "max nesting depth exceeded"
+        end
+        ctx[5] = depth
+
         local arr = { nil, nil, nil, nil, nil, nil, nil, nil, nil, nil } -- initialize with size of 10
         local size = 0
         while peak_type(ctx) ~= till do
             local val, err = read_value(ctx)
             if err then
+                ctx[5] = depth - 1
                 return nil, err
             end
             size = size + 1
             arr[size] = val
         end
+        ctx[5] = depth - 1
         ctx[1] = ctx[1] + 1 -- skip the ending type
         return arr, nil, size
     end
     Decoder.read_array = read_array
 
     local function read_table(ctx, till)
+        local depth = ctx[5] + 1
+        if depth > MAX_DECODE_DEPTH then
+            return nil, "max nesting depth exceeded"
+        end
+        ctx[5] = depth
+
         local tbl = { nil, nil, nil, nil, nil, nil, nil, nil, nil, nil } -- initialize with size of 10
         while peak_type(ctx) ~= till do
             local key, val, err
             key, err = read_value(ctx)
             if err then
+                ctx[5] = depth - 1
                 return nil, err
+            end
+            if key == nil or key ~= key then
+                ctx[5] = depth - 1
+                return nil, "invalid table key"
             end
             val, err = read_value(ctx)
             if err then
+                ctx[5] = depth - 1
                 return nil, err
             end
             tbl[key] = val
         end
+        ctx[5] = depth - 1
         ctx[1] = ctx[1] + 1 -- skip the ending type
         return tbl
     end
@@ -891,6 +914,7 @@ do
         context[2] = bytes
         context[3] = #bytes
         context[4] = max_size
+        context[5] = 0
 
         if context[3] < 1 then
             return nil, "no bytes to decode"
@@ -1177,6 +1201,9 @@ do
             local key, val
             key, err = read_value(ctx)
             if err then return nil, err end
+            if key == nil or key ~= key then
+                return nil, "invalid table key"
+            end
             val, err = read_value(ctx)
             if err then return nil, err end
             arr[key] = val
