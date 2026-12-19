@@ -161,13 +161,9 @@ function Atlas:Unpack(Data)
         end
 
         if Data.Type == TYPE_STRING then
-            local Unpacked, Failed = self:Unpack(Data.Value)
+            local DecompressedStr = util_Decompress(Data.Value)
 
-            if Failed then 
-                return Decompressed, true
-            end
-
-            Constructed[k] = tostring(Unpacked)
+            Constructed[k] = tostring((DecompressedStr and DecompressedStr ~= "") and DecompressedStr or Data.Value)
         elseif Data.Type == TYPE_NUMBER then
             local Unpacked, Failed = self:Unpack(Data.Value)
 
