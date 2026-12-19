@@ -1,8 +1,11 @@
 TAC.Verbose = { }
 
 function TAC.Verbose.TableDumpFlat(Table)
-    local Append = ""
-    local Stack = {
+	local Parts = { }
+	local Visited = {
+		[Table] = true
+	}
+	local Stack = {
 		{
 			Table = Table, 
 			Indent = 0, 
@@ -11,47 +14,54 @@ function TAC.Verbose.TableDumpFlat(Table)
 		}
 	}
 
-    while #Stack > 0 do
-        local Frame = Stack[#Stack]
-        local Table, Indent = Frame.Table, Frame.Indent
+	while #Stack > 0 do
+		local Frame = Stack[#Stack]
+		local Current, Indent = Frame.Table, Frame.Indent
 
-        if not Frame.Keys then
-            Frame.Keys = { }
+		if not Frame.Keys then
+			Frame.Keys = { }
 			
-            for k,v in pairs(Table) do 
+			for k, v in pairs(Current) do 
 				table.insert(Frame.Keys, k)
 			end
-        end
+		end
 
-        local Key = Frame.Keys[Frame.Index]
-        if Key then
-            local Value = Table[Key]
-            local Line = string.rep("  ", Indent) .. tostring(Key) .. " = "
+		local Key = Frame.Keys[Frame.Index]
+		if Key ~= nil then
+			local Value = Current[Key]
+			local Line = string.rep("  ", Indent) .. tostring(Key) .. " = "
 			
-            if istable(Value) then
-                Append = Append .. Line .. "{\n"
-				
-                table.insert(Stack, {
-					Table = Value, 
-					Indent = Indent + 1, 
-					Keys = nil, 
-					Index = 1
-				})
-            else
-                Append = Append .. Line .. tostring(Value) .. "\n"
-            end
+			if istable(Value) then
+				if Visited[Value] then
+					Parts[#Parts + 1] = Line .. "<circular>\n"
+				else
+					Visited[Value] = true
+					Parts[#Parts + 1] = Line .. "{\n"
+					
+					table.insert(Stack, {
+						Table = Value, 
+						Indent = Indent + 1, 
+						Keys = nil, 
+						Index = 1
+					})
+				end
+			else
+				Parts[#Parts + 1] = Line .. tostring(Value) .. "\n"
+			end
 			
-            Frame.Index = Frame.Index + 1
-        else
-            if Indent > 0 then
-                Append = Append .. string.rep("  ", Indent - 1) .. "}\n"
-            end
+			Frame.Index = Frame.Index + 1
+		else
+			if Indent > 0 then
+				Parts[#Parts + 1] = string.rep("  ", Indent - 1) .. "}\n"
+			end
 			
-            table.remove(Stack)
-        end
-    end
+			table.remove(Stack)
+		end
+	end
 
-    return string.sub(Append, 1, -2)
+	local Output = table.concat(Parts)
+
+	return string.sub(Output, 1, -2)
 end
 
 function TAC.Verbose.Dump(Player)
@@ -96,7 +106,7 @@ function TAC.Verbose.Dump(Player)
 end
 
 concommand.Add("tac_verbose_dump", function(Player, Command, Arguments)
-	if Player and not Player:IsSuperAdmin() then
+	if IsValid(Player) and not Player:IsSuperAdmin() then
 		TAC.API.Alert(
 			Player,
 			"This command is restricted to Super Admin only",
@@ -105,8 +115,8 @@ concommand.Add("tac_verbose_dump", function(Player, Command, Arguments)
 		
 		TAC.Print(
 			PRINT_WARN,
-			"PVS",
-			"Blocked client `%s` from recomputing PVS", 
+			"Verbose",
+			"Blocked client `%s` from running verbose dump", 
 			Player:Name()
 		)
 		
