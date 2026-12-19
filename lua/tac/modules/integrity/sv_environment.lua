@@ -47,7 +47,7 @@ function TAC.Environment.Start(Player)
     Atlas:Send(
 		"Plugin", 
 		Player, 
-		"tac/modules/utils/cl_alerts.lua",
+		true,
 		"CreateConVar([[" .. Key .. "]], TAC.Loaded, FCVAR_USERINFO)"
 	)
 end

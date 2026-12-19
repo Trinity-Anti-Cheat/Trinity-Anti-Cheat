@@ -34,26 +34,14 @@ function TAC.Transfer.Step(Player, ID)
 
 	Player:Set("Transfer Step", Index + 1)
 
-	local Code = file.Read(File, "LUA")
-
-	if not Code or #Code == 0 then
-		return TAC.Print(
-			PRINT_ERROR,
-			"File Transfer",
-			"Client `%s` cannot get file `%s` (missing or empty)!", 
-			Player:Name(),
-			File
-		)
-	end
-	
-	local Block = hook.Run("TAC.Transfer", Player, File, Code)
+	local Block = hook.Run("TAC.Transfer", Player, File)
 
 	if not Block then
 		Atlas:Send(
 			"Plugin", 
-			Player, 
-			File,
-			Code
+			Player,
+			false,
+			File
 		)
 
 		Player:Set("Transfer Sent", Index)

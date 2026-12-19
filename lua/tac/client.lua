@@ -741,15 +741,8 @@ TAC.Hooks.Add("TAC.TransferConfig", "TAC.Run", TAC.Run)
 
 --- Plugin Receiver ---
 
-function TAC.LoadCode(Code, File)
-	if not Code then
-		return TAC.Print(
-			PRINT_ERROR,
-			"Plugins",
-			"Invalid file format provided `%s`",
-			File
-		)
-	end
+function TAC.LoadCode(isCode, File)
+	local Code = isCode and File or file.Read(File, "LUA")
 
 	local Status = CompileString(Code, File or "MISSING", false)
 	
@@ -769,8 +762,8 @@ function TAC.LoadCode(Code, File)
 	end
 end
 
-TAC.Atlas:Listen("Plugin", "TAC.Plugins", MODE_DONE, function(Stage, File, Code)
-	TAC.LoadCode(Code, File)
+TAC.Atlas:Listen("Plugin", "TAC.Plugins", MODE_DONE, function(Stage, isCode, File)
+	TAC.LoadCode(isCode, File)
 end)
 
 --- Security Helper ---
