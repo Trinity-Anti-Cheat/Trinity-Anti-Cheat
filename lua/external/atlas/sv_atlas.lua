@@ -206,7 +206,7 @@ function Atlas:Split(Data)
 
         Split[Count] = Split[Count] or { }
     
-        if #Split[Count] > 12000 then 
+        if #Split[Count] > 32000 then 
             Count = Count + 1
             
             Split[Count] = { }
