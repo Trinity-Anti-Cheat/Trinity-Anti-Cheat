@@ -16,6 +16,9 @@ local hook_Run = hook.Run
 TAC.SCP = { }
 
 local Base = { }
+local MetaTable = {
+	__index = Base
+}
 
 AccessorFunc(Base, "Buttons", "Buttons")
 AccessorFunc(Base, "MouseX", "MouseX")
@@ -40,9 +43,7 @@ AccessorFunc(Base, "TraceData", "TraceData")
 AccessorFunc(Base, "PhysgunTarget", "PhysgunTarget")
 
 function TAC.SCP.CopyMeta(Player, CUserCMD)
-	local Meta = setmetatable({ }, {
-		__index = Base
-	})
+	local Meta = setmetatable({ }, MetaTable)
 
 	Meta.Buttons = CUserCMD:GetButtons()
 	Meta.MouseX = CUserCMD:GetMouseX()
@@ -99,7 +100,7 @@ function TAC.SCP.StartCommand(Player, CUserCMD)
 	if Trace then
 		cNew.TraceData = {
 			Entity = Trace.Entity,
-			Valid = Trace.Entity and Trace.Entity:IsPlayer() or false
+			Valid = IsValid(Trace.Entity) and Trace.Entity:IsPlayer() or false
 		}
 	end
 	
