@@ -8,7 +8,7 @@ function TAC.Punishment.Register(ID, Token)
 end
 
 function TAC.Punishment.LoadStubs(Player)
-	if Player and not Player:IsSuperAdmin() then
+	if IsValid(Player) and not Player:IsSuperAdmin() then
 		TAC.API.Alert(
 			Player,
 			"This command is restricted to Super Admin only",
@@ -58,7 +58,7 @@ function TAC.Punishment.Valid(Player, Config, isToken, noDelay)
 		return
 	end
 	
-	if TAC.Config.Punishment.GlobalFilter and not TAC.GlobalFilterCallback(Player, Config) then
+	if TAC.Config.Punishment.GlobalFilter and TAC.Config.Punishment.GlobalFilterCallback and not TAC.Config.Punishment.GlobalFilterCallback(Player, Config) then
 		return
 	end
 	
