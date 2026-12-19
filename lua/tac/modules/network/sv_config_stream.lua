@@ -1,5 +1,5 @@
 function TAC.Networking.SendConfig(Player)
-    local Config = include("tac/config/client.lua")
+    local Config = TAC.ClientConfig or include("tac/config/client.lua")
 
     Atlas:Send(
 		"Config", 

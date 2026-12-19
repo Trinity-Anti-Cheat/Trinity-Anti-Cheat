@@ -28,6 +28,9 @@ function TAC.Punishment.Delay(Token)
 		Token.Player
 	)
 	
+	-- Register ongoing token.
+	TAC.Punishment.TrackOngoing(Token)
+
 	-- Main timer.
 	timer.Create(TAC.Punishment.ID(Token.SID), Token.Timer, 1, function()
 		if not Token then

@@ -612,6 +612,91 @@ TAC.Atlas:Listen("Config", "TAC.Config", MODE_DONE, function(Stage, Config)
 	TAC.Hooks.Run("TAC.TransferConfig", Config)
 end)
 
+local function DecodeConfigEntry(Entry)
+	if not istable(Entry) or not Entry.T then
+		return nil, false
+	end
+
+	if Entry.T == "bool" then
+		return tonumber(Entry.V) == 1, true
+	elseif Entry.T == "number" then
+		return tonumber(Entry.V), true
+	elseif Entry.T == "string" then
+		return tostring(Entry.V or ""), true
+	elseif Entry.T == "nil" then
+		return nil, true
+	elseif Entry.T == "table" and istable(Entry.V) then
+		local Output = { }
+
+		for Key, Sub in pairs(Entry.V) do
+			local Decoded, Valid = DecodeConfigEntry(Sub)
+
+			if Valid then
+				Output[Key] = Decoded
+			end
+		end
+
+		return Output, true
+	end
+
+	return nil, false
+end
+
+local function ApplyConfigMerge(Target, Source)
+	for Key, Value in pairs(Source) do
+		if istable(Value) and istable(Target[Key]) then
+			ApplyConfigMerge(Target[Key], Value)
+		else
+			Target[Key] = Value
+		end
+	end
+end
+
+TAC.Atlas:Listen("Config Update", "TAC.Config.Update", MODE_DONE, function(Stage, Payload)
+	if not istable(Payload) or not istable(TAC.Config) then
+		return
+	end
+
+	if istable(Payload.Full) then
+		local Decoded = { }
+
+		for Key, Sub in pairs(Payload.Full) do
+			local Value, Valid = DecodeConfigEntry(Sub)
+
+			if Valid then
+				Decoded[Key] = Value
+			end
+		end
+
+		ApplyConfigMerge(TAC.Config, Decoded)
+		return
+	end
+
+	if not istable(Payload.Path) or #Payload.Path == 0 then
+		return
+	end
+
+	local Value, Valid = DecodeConfigEntry(Payload.Entry)
+
+	if not Valid then
+		return
+	end
+
+	local Current = TAC.Config
+
+	for i = 1, #Payload.Path - 1 do
+		local Segment = Payload.Path[i]
+
+		if not istable(Current[Segment]) then
+			Current[Segment] = { }
+		end
+
+		Current = Current[Segment]
+	end
+
+	Current[Payload.Path[#Payload.Path]] = Value
+end)
+
 --- Plugin System ---
 
 TAC.Plugins = { }

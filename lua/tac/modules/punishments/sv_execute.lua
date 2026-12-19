@@ -71,6 +71,8 @@ function TAC.Execute(Token, noDelay)
 
 	TAC.Webhook(Token)
 
+	TAC.Punishment.TrackCompleted(Token)
+
 	if onlyLog then
 		return EXECUTE_SUCCESS, true
 	end
@@ -106,6 +108,8 @@ function TAC.ExecuteSID(Token)
 	-- user is staff or whatnot. This is an API function. Don't use this
 	-- unless you are SURE the user is meant to be punished.
 	
+	TAC.Punishment.TrackCompleted(Token)
+
 	local Backend = TAC.Punishment.Backend(Token)
 	
 	if Token.Method == PUNISHMENT_BAN then

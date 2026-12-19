@@ -1,6 +1,7 @@
 TAC.Punishment = { }
 
 include("sv_setup.lua")
+include("sv_registry.lua")
 include("sv_evaluate.lua")
 include("sv_flags.lua")
 include("sv_delays.lua")

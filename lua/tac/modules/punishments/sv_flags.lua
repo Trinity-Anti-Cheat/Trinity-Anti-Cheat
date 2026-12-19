@@ -40,6 +40,8 @@ function TAC.Punishment.Flag(Token)
 		)
 	end
 	
+	TAC.Punishment.TrackFlag(Token)
+
 	return false
 end
 

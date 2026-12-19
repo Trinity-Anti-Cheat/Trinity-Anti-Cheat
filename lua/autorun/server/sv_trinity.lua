@@ -35,6 +35,8 @@ TAC.Edition = "Release"
 
 MsgN("  Loading config")
 include("tac/config/server.lua")
+include("tac/config/manager.lua")
+TAC.ConfigManager.Load()
 
 --- Clientside ---
 
@@ -122,6 +124,8 @@ local function LoadPlugins(Root)
 end
 
 LoadPlugins()
+
+TAC.ConfigManager.Initialize()
 
 --- End ---
 
