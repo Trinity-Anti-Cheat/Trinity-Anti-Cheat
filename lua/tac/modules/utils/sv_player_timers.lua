@@ -33,9 +33,7 @@ function TAC.LastTouchTime(Player)
 end
 
 function TAC.UpdateLastTouchTime(ENT)
-	assert(IsValid(ENT), "No `ENT` player provided to TAC.UpdateLastTouchTime!", type(ENT))
-	
-	if not ENT:IsPlayer() then
+	if not IsValid(ENT) or not ENT:IsPlayer() then
 		return
 	end
 
