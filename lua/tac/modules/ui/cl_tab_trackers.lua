@@ -413,8 +413,15 @@ TAC.UI.RegisterTab("trackers", function(Parent)
 
 		local RightLabel = "GLua  |  32KB chunk limit"
 
-		if State.CurrentFile then
-			local MoreHint = State.HasMore and "  (scroll bottom for more)" or "  (complete)"
+		if State.CurrentFile then			
+			local MoreHint = "  (complete)"
+			
+			if State.Fetching then
+				MoreHint = "  (fetching...)"
+			elseif State.HasMore then
+				MoreHint = "  (scroll bottom for more)"
+			end
+			
 			RightLabel = string.format("%s / %s%s", FormatSize(State.LoadedBytes), FormatSize(State.TotalSize), MoreHint)
 		end
 
