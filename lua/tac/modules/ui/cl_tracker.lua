@@ -68,12 +68,13 @@ local function ResolveTarget(Path, Scope)
 		return "RUNTIME", Rel
 	end
 
-	if Scope == "GAME" or Path == "[GAME]" or string.StartWith(Path, "[GAME]/") then
-		local Rel = string.gsub(Path, "^%[GAME%]/?", "")
-		return "GAME", Rel
+	if Scope == "LUA" or Path == "[LUA VFS]" or string.StartWith(Path, "[LUA VFS]/") then
+		local Rel = string.gsub(Path, "^%[LUA VFS%]/?", "")
+		return "LUA", Rel
 	end
 
-	return "LUA", Path
+	local Rel = string.gsub(Path, "^lua/", "")
+	return "GAME", Rel
 end
 
 function TAC.Tracker.HandleList(Stage, Request)
@@ -88,7 +89,7 @@ function TAC.Tracker.HandleList(Stage, Request)
 	end
 
 	local Path = SanitizePath(Request.Path or "")
-	local Scope = tostring(Request.Scope or "LUA")
+	local Scope = tostring(Request.Scope or "GAME")
 
 	if Path == nil then
 		TAC.Atlas:Send("Tracker.List.Result", {
@@ -117,34 +118,9 @@ function TAC.Tracker.HandleList(Stage, Request)
 				})
 			end
 		end
-	elseif Mode == "GAME" then
-		local Search = #RelPath > 0 and ("lua/" .. RelPath .. "/*") or "lua/*"
-		local FoundFiles, FoundDirs = file.Find(Search, "GAME")
-
-		if istable(FoundDirs) then
-			for _, Dir in ipairs(FoundDirs) do
-				table.insert(Folders, Dir)
-			end
-		end
-
-		if istable(FoundFiles) then
-			for _, Name in ipairs(FoundFiles) do
-				local Full = #RelPath > 0 and ("lua/" .. RelPath .. "/" .. Name) or ("lua/" .. Name)
-
-				table.insert(Files, {
-					Name = Name,
-					Size = file.Size(Full, "GAME") or 0
-				})
-			end
-		end
-	else
+	elseif Mode == "LUA" then
 		local Search = #RelPath > 0 and (RelPath .. "/*") or "*"
 		local FoundFiles, FoundDirs = file.Find(Search, "LUA")
-
-		if #RelPath == 0 then
-			table.insert(Folders, "[Runtime]")
-			table.insert(Folders, "[GAME]")
-		end
 
 		if istable(FoundDirs) then
 			for _, Dir in ipairs(FoundDirs) do
@@ -159,6 +135,31 @@ function TAC.Tracker.HandleList(Stage, Request)
 				table.insert(Files, {
 					Name = Name,
 					Size = file.Size(Full, "LUA") or 0
+				})
+			end
+		end
+	else
+		local Search = #RelPath > 0 and ("lua/" .. RelPath .. "/*") or "lua/*"
+		local FoundFiles, FoundDirs = file.Find(Search, "GAME")
+
+		if #RelPath == 0 then
+			table.insert(Folders, "[Runtime]")
+			table.insert(Folders, "[LUA VFS]")
+		end
+
+		if istable(FoundDirs) then
+			for _, Dir in ipairs(FoundDirs) do
+				table.insert(Folders, Dir)
+			end
+		end
+
+		if istable(FoundFiles) then
+			for _, Name in ipairs(FoundFiles) do
+				local Full = #RelPath > 0 and ("lua/" .. RelPath .. "/" .. Name) or ("lua/" .. Name)
+
+				table.insert(Files, {
+					Name = Name,
+					Size = file.Size(Full, "GAME") or 0
 				})
 			end
 		end
@@ -185,7 +186,7 @@ function TAC.Tracker.HandleFetch(Stage, Request)
 	end
 
 	local Path = SanitizePath(Request.Path or "")
-	local Scope = tostring(Request.Scope or "LUA")
+	local Scope = tostring(Request.Scope or "GAME")
 	local Offset = math.max(0, math.floor(tonumber(Request.Offset) or 0))
 	local Limit = math.Clamp(tonumber(Request.Limit) or 32768, 1024, 32768)
 
@@ -208,10 +209,14 @@ function TAC.Tracker.HandleFetch(Stage, Request)
 
 	if Mode == "RUNTIME" then
 		Content = TAC.Tracker.Runtime[RelPath]
-	elseif Mode == "GAME" then
-		Content = file.Read("lua/" .. RelPath, "GAME")
-	else
+	elseif Mode == "LUA" then
 		Content = file.Read(RelPath, "LUA")
+	else
+		Content = file.Read("lua/" .. RelPath, "GAME")
+
+		if not isstring(Content) then
+			Content = file.Read(RelPath, "LUA")
+		end
 	end
 
 	if not isstring(Content) then

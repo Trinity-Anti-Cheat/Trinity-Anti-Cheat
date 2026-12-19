@@ -90,7 +90,7 @@ local function SerializeRecord(Record)
 	return Copy
 end
 
-function TAC.Punishment.SaveHistory()
+local function WriteHistoryNow()
 	local Registry = TAC.Punishment.Registry
 	local Persist = { }
 
@@ -108,6 +108,10 @@ function TAC.Punishment.SaveHistory()
 
 	file.CreateDir(string.GetPathFromFilename(Registry.File))
 	file.Write(Registry.File, util.TableToJSON(Persist, false) or "[]")
+end
+
+function TAC.Punishment.SaveHistory()
+	timer.Create("TAC.Punishment.SaveHistory", 5, 1, WriteHistoryNow)
 end
 
 function TAC.Punishment.LoadHistory()

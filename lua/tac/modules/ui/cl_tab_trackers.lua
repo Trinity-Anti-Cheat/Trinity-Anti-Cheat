@@ -7,6 +7,7 @@ local surface = _G.surface
 local draw = _G.draw
 local player = _G.player
 local util = _G.util
+local CurTime = _G.CurTime
 local SetClipboardText = _G.SetClipboardText
 
 local CHUNK_LIMIT = 32768
@@ -16,7 +17,7 @@ local State = {
 	TargetSID = nil,
 	NodeMap = { },
 	CurrentFile = nil,
-	CurrentScope = "LUA",
+	CurrentScope = "GAME",
 	Buffer = "",
 	LoadedBytes = 0,
 	TotalSize = 0,
@@ -206,9 +207,10 @@ window.tacSetCode = function(payload) {
 	renderLines(payload.chunk || "", !!payload.append);
 };
 
-window.tacSetStatus = function(msg) {
+window.tacSetStatus = function(payload) {
 	loadingMore = false;
-	document.getElementById("statusLeft").innerHTML = '<span class="accent">vscode.dev</span> &nbsp;|&nbsp; ' + esc(msg || "");
+	var msg = (payload && typeof payload === "object") ? (payload.msg || "") : String(payload || "");
+	document.getElementById("statusLeft").innerHTML = '<span class="accent">vscode.dev</span> &nbsp;|&nbsp; ' + esc(msg);
 };
 
 document.getElementById("editor").addEventListener("scroll", function(e) {
@@ -260,7 +262,9 @@ local function PushEditorStatus(Message)
 		return
 	end
 
-	local Encoded = util.TableToJSON(tostring(Message or ""))
+	local Encoded = util.TableToJSON({
+		msg = tostring(Message or "")
+	})
 
 	if Encoded then
 		Panel.HTML:Call("window.tacSetStatus(" .. Encoded .. ");")
@@ -277,20 +281,25 @@ local function RequestDirectory(Path, Scope, Node)
 	TAC.Atlas:Send("UI.Tracker.List", {
 		TargetSID = State.TargetSID,
 		Path = Path,
-		Scope = Scope or "LUA"
+		Scope = Scope or "GAME"
 	})
 end
 
 local function RequestFileChunk(Path, Scope, Offset)
-	if not State.TargetSID or State.Fetching then
+	if not State.TargetSID then
+		return
+	end
+
+	if State.Fetching and (CurTime() - (State.FetchStarted or 0)) < 10 then
 		return
 	end
 
 	State.Fetching = true
+	State.FetchStarted = CurTime()
 
 	if Offset == 0 then
 		State.CurrentFile = Path
-		State.CurrentScope = Scope or "LUA"
+		State.CurrentScope = Scope or "GAME"
 		State.Buffer = ""
 		State.LoadedBytes = 0
 		State.TotalSize = 0
@@ -303,7 +312,7 @@ local function RequestFileChunk(Path, Scope, Offset)
 	TAC.Atlas:Send("UI.Tracker.Fetch", {
 		TargetSID = State.TargetSID,
 		Path = Path,
-		Scope = Scope or "LUA",
+		Scope = Scope or "GAME",
 		Offset = Offset,
 		Limit = CHUNK_LIMIT
 	})
@@ -341,8 +350,8 @@ local function PopulateTree(ParentNode, BasePath, Scope, Folders, Files)
 
 		if Dir == "[Runtime]" then
 			NodeScope = "RUNTIME"
-		elseif Dir == "[GAME]" then
-			NodeScope = "GAME"
+		elseif Dir == "[LUA VFS]" then
+			NodeScope = "LUA"
 		end
 
 		local FolderNode = ParentNode:AddNode(Dir, "icon16/folder.png")
@@ -379,13 +388,21 @@ local function PopulateTree(ParentNode, BasePath, Scope, Folders, Files)
 		local FileNode = ParentNode:AddNode(Label, "icon16/page_white_code.png")
 		StyleTreeNode(FileNode)
 
-		function FileNode:DoClick()
+		local function OpenThisFile()
 			if State.VSCodeWebMode and IsValid(State.Panel) and IsValid(State.Panel.HTML) then
 				State.VSCodeWebMode = false
 				State.Panel.HTML:SetHTML(VSCODE_SHELL_HTML)
 			end
 
 			RequestFileChunk(FullPath, Scope, 0)
+		end
+
+		function FileNode:DoClick()
+			OpenThisFile()
+		end
+
+		function FileNode:DoDoubleClick()
+			OpenThisFile()
 		end
 	end
 
@@ -406,11 +423,11 @@ local function ResetTree()
 		return
 	end
 
-	local Root = Panel.Tree:AddNode("Client Lua Root", "icon16/computer.png")
+	local Root = Panel.Tree:AddNode("Client ./lua/ (GAME)", "icon16/computer.png")
 	StyleTreeNode(Root)
 	Root:AddNode("Loading directories...", "icon16/hourglass.png")
 
-	RequestDirectory("", "LUA", Root)
+	RequestDirectory("", "GAME", Root)
 end
 
 local function PopulatePlayerDropdown()
@@ -611,7 +628,7 @@ TAC.Atlas:Listen("UI.Tracker.List.Result", "TAC.UI.Tracker.ListResult", MODE_DON
 	local Node = State.NodeMap[Path]
 
 	if IsValid(Node) then
-		PopulateTree(Node, Path, Res.Scope or "LUA", Res.Folders or { }, Res.Files or { })
+		PopulateTree(Node, Path, Res.Scope or "GAME", Res.Folders or { }, Res.Files or { })
 	end
 end)
 

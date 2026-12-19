@@ -30,7 +30,7 @@ function TAC.Punishment.Flag(Token)
 		)
 	end
 	
-	if Token.AlertFlagsMinimum <= Token.FlagsCount then
+	if Token.AlertFlagsMinimum <= Token.FlagsCount and Token.Alerts and Token.Alerts.Flags ~= ALERT_NONE then
 		TAC.Tell(
 			TAC.Format(Token, Token.FormatFlags),
 			Token.Alerts.Flags,
@@ -38,10 +38,10 @@ function TAC.Punishment.Flag(Token)
 			TAC.Config.Alerts.Sounds.Important,
 			Token.Player
 		)
+
+		TAC.Punishment.TrackFlag(Token)
 	end
 	
-	TAC.Punishment.TrackFlag(Token)
-
 	return false
 end
 

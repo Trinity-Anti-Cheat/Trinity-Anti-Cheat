@@ -36,12 +36,35 @@ function TAC.UI.CanEditConfig(Player)
 	return true
 end
 
+TAC.UI.OpenAdmins = TAC.UI.OpenAdmins or { }
+
 function TAC.UI.BroadcastAdmins(Port, ...)
-	for _, Player in player.Iterator() do
-		if not Player:IsBot() and TAC.UI.CanUse(Player) then
+	for Player, IsOpen in pairs(TAC.UI.OpenAdmins) do
+		if not IsValid(Player) then
+			TAC.UI.OpenAdmins[Player] = nil
+			continue
+		end
+
+		if IsOpen and not Player:IsBot() and TAC.UI.CanUse(Player) then
 			Atlas:Send(Port, Player, ...)
 		end
 	end
+end
+
+function TAC.UI.HandleState(Stage, Player, IsOpen)
+	if not TAC.UI.CanUse(Player) then
+		return
+	end
+
+	if tonumber(IsOpen) == 1 then
+		TAC.UI.OpenAdmins[Player] = true
+	else
+		TAC.UI.OpenAdmins[Player] = nil
+	end
+end
+
+function TAC.UI.OnDisconnect(Player)
+	TAC.UI.OpenAdmins[Player] = nil
 end
 
 function TAC.UI.FilterTransfer(Player, File)
@@ -50,4 +73,7 @@ function TAC.UI.FilterTransfer(Player, File)
 	end
 end
 
+Atlas:Listen("UI.State", "TAC.UI.State", MODE_DONE, TAC.UI.HandleState)
+
 hook.Add("TAC.Transfer", "TAC.UI.FilterTransfer", TAC.UI.FilterTransfer)
+hook.Add("PlayerDisconnected", "TAC.UI.OnDisconnect", TAC.UI.OnDisconnect)

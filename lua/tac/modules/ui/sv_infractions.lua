@@ -30,8 +30,18 @@ function TAC.UI.Infractions.HandleCancel(Stage, Player, TokenID)
 	end
 end
 
-function TAC.UI.Infractions.OnUpdated(Record)
-	TAC.UI.BroadcastAdmins("UI.Infractions.Update", Record)
+function TAC.UI.Infractions.OnUpdated()
+	if next(TAC.UI.OpenAdmins) == nil then
+		return
+	end
+
+	if timer.Exists("TAC.UI.Infractions.Ping") then
+		return
+	end
+
+	timer.Create("TAC.UI.Infractions.Ping", 2, 1, function()
+		TAC.UI.BroadcastAdmins("UI.Infractions.Update", 1)
+	end)
 end
 
 Atlas:Listen("UI.Infractions.List", "TAC.UI.Infractions.List", MODE_DONE, TAC.UI.Infractions.HandleList)

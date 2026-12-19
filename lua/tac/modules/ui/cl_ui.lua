@@ -217,6 +217,8 @@ function TAC.UI.Close()
 		return
 	end
 
+	TAC.Atlas:Send("UI.State", 0)
+
 	if not TAC.Theme.Animations then
 		Frame:Remove()
 		TAC.UI.Frame = nil
@@ -242,6 +244,8 @@ function TAC.UI.Open()
 			return
 		end
 	end
+
+	TAC.Atlas:Send("UI.State", 1)
 
 	local Width = math.min(860, ScrW() - 40)
 	local Height = math.min(540, ScrH() - 40)

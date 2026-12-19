@@ -66,7 +66,7 @@ function TAC.UI.Trackers.HandleList(Stage, Admin, Request)
 	Atlas:Send("Tracker.List", Target, {
 		RequestID = RequestID,
 		Path = tostring(Request.Path or ""),
-		Scope = tostring(Request.Scope or "LUA")
+		Scope = tostring(Request.Scope or "GAME")
 	})
 end
 
@@ -96,7 +96,7 @@ function TAC.UI.Trackers.HandleListResult(Stage, Sender, Response)
 	Atlas:Send("UI.Tracker.List.Result", Pending.Admin, {
 		TargetSID = Sender:SteamID64(),
 		Path = tostring(Response.Path or ""),
-		Scope = tostring(Response.Scope or "LUA"),
+		Scope = tostring(Response.Scope or "GAME"),
 		Folders = istable(Response.Folders) and Response.Folders or { },
 		Files = istable(Response.Files) and Response.Files or { },
 		Error = Response.Error
@@ -144,7 +144,7 @@ function TAC.UI.Trackers.HandleFetch(Stage, Admin, Request)
 	Atlas:Send("Tracker.Fetch", Target, {
 		RequestID = RequestID,
 		Path = tostring(Request.Path or ""),
-		Scope = tostring(Request.Scope or "LUA"),
+		Scope = tostring(Request.Scope or "GAME"),
 		Offset = Offset,
 		Limit = Limit
 	})
