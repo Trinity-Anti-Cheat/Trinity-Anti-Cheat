@@ -11,9 +11,9 @@ include("sv_trackers.lua")
 include("sv_config.lua")
 
 return {
+	"cl_ui.lua",
 	"cl_tracker.lua",
 	"cl_theme.lua",
-	"cl_ui.lua",
 	"cl_tab_players.lua",
 	"cl_tab_infractions.lua",
 	"cl_tab_trackers.lua",
