@@ -29,6 +29,12 @@ local table_concat = table.concat
 local table_insert = table.insert
 local timer_Simple = timer.Simple
 
+local string_sub = string.sub
+local istable = istable
+local isstring = isstring
+local pcall = pcall
+local type = type
+
 local SFS = include("external/sh_sfs.lua")
 
 local Atlas = {
@@ -83,7 +89,7 @@ function Atlas:Pack(Data, alreadyPacked)
     local Type = TypeID(Data)
 
     -- Skip invalid types.
-    if not Data or Type == TYPE_FUNCTION then 
+    if Data == nil or Type == TYPE_FUNCTION then 
         return 
     end
 
@@ -113,7 +119,7 @@ function Atlas:Pack(Data, alreadyPacked)
             
             local Value = self:Pack(subData, alreadyPacked)
 
-            if Value then
+            if Value ~= nil then
                 Constructed[k] = {
                     Value = Value,
                     Type = TypeID(subData)
@@ -124,14 +130,24 @@ function Atlas:Pack(Data, alreadyPacked)
         return util_Compress(SFS.encode(Constructed))
     end
 
-	if #Data < 12000 then
+	if #Data < 32000 then
 		return Data
 	end
 
     return util_Compress(Data)
 end
 
-function Atlas:Unpack(Data)
+function Atlas:Unpack(Data, Depth)
+    Depth = Depth or 0
+
+    if Depth > 16 then
+        return nil, true
+    end
+
+    if not isstring(Data) then
+        return Data
+    end
+
     -- Attempt decompression.
     local Decompressed = util_Decompress(Data)
     
@@ -141,7 +157,11 @@ function Atlas:Unpack(Data)
     end
 
     -- Try parsing SFS to check if it's a table.
-    local Parsed, Failed = SFS.decode(Decompressed)
+    local Ok, Parsed, Failed = pcall(SFS.decode, Decompressed)
+
+    if not Ok then
+        return nil, true
+    end
 
     -- Some weird low number compression bug.
     if not istable(Parsed) then
@@ -156,39 +176,39 @@ function Atlas:Unpack(Data)
     -- Recursive unpacking for nested tables.
     local Constructed = { }
 
-    for k, Data in pairs(Parsed) do
-        if not Data.Value or not Data.Type then
+    for k, Entry in pairs(Parsed) do
+        if not istable(Entry) or Entry.Value == nil or not Entry.Type then
             continue
         end
 
-        if Data.Type == TYPE_STRING then
-            local DecompressedStr = util_Decompress(Data.Value)
+        if Entry.Type == TYPE_STRING then
+            local DecompressedStr = isstring(Entry.Value) and util_Decompress(Entry.Value) or nil
 
-            Constructed[k] = tostring((DecompressedStr and DecompressedStr ~= "") and DecompressedStr or Data.Value)
-        elseif Data.Type == TYPE_NUMBER then
-            local Unpacked, Failed = self:Unpack(Data.Value)
+            Constructed[k] = tostring((DecompressedStr and DecompressedStr ~= "") and DecompressedStr or Entry.Value)
+        elseif Entry.Type == TYPE_NUMBER then
+            local Num = tonumber(Entry.Value)
 
-            if Failed then 
-                return Decompressed, true
+            if Num == nil then
+                return nil, true
             end
 
-            Constructed[k] = tonumber(Unpacked)
-        elseif Data.Type == TYPE_BOOL then
-            local Unpacked, Failed = self:Unpack(tostring(Data.Value))
-
-            if Failed then 
-                return Decompressed, true
+            Constructed[k] = Num
+        elseif Entry.Type == TYPE_BOOL then
+            if type(Entry.Value) == "boolean" then
+                Constructed[k] = Entry.Value
+            else
+                Constructed[k] = tostring(Entry.Value) == "true"
             end
+        elseif Entry.Type == TYPE_TABLE then
+            local Unpacked, UnpackFailed = self:Unpack(Entry.Value, Depth + 1)
 
-            Constructed[k] = tostring(Unpacked) == "true"
-        else
-            local Unpacked, Failed = self:Unpack(Data.Value)
-
-            if Failed then 
-                return Decompressed, true
+            if UnpackFailed then 
+                return nil, true
             end
 
             Constructed[k] = Unpacked
+        else
+            Constructed[k] = Entry.Value
         end
     end
 
@@ -196,20 +216,17 @@ function Atlas:Unpack(Data)
 end
 
 function Atlas:Split(Data)
-    local Split, Count = { }, 1
+    if not isstring(Data) or #Data == 0 then
+        return { "" }, 1
+    end
 
-    for i = 1, #Data do
-        local Character = Data[i]     
+    local Split, Count = { }, 0
+    local Length = #Data
+    local ChunkSize = 32000
 
-        Split[Count] = Split[Count] or { }
-    
-        if #Split[Count] > 12000 then 
-            Count = Count + 1
-            
-            Split[Count] = { }
-        end
-        
-        table_insert(Split[Count], Character)
+    for i = 1, Length, ChunkSize do
+        Count = Count + 1
+        Split[Count] = string_sub(Data, i, i + ChunkSize - 1)
     end
 
     return Split, Count
@@ -253,7 +270,7 @@ function Atlas:Send(Port, ...)
     for i = 1, Size do 
         timer_Simple(i, function()
             net_Start("tac-networking")
-                self:Write(table_concat(Split[i]), Size, Checksum, i, Port)
+                self:Write(Split[i], Size, Checksum, i, Port)
             net_SendToServer()
 		end)
     end
@@ -297,23 +314,25 @@ function Atlas:Receive()
     self:Process(Callbacks, MODE_PARSING, Data, Index)
 
     if Data.Final then 
-        Index = table_concat(Index, "", 1, Index.Slot)
+        local Combined = table_concat(Index, "", 1, Index.Slot)
 
-        if Data.Checksum == util_CRC(Index) then 
-            local Arguments, Failed = self:Unpack(Index)
+        self.Cache[Data.Port] = {
+            Slot = 0
+        }
+
+        if Data.Checksum == util_CRC(Combined) then 
+            local Arguments, Failed = self:Unpack(Combined)
             
-            if Failed then
-                self:Process(Callbacks, MODE_FAILED, Index)
+            if Failed or not istable(Arguments) then
+                self:Process(Callbacks, MODE_FAILED, Combined)
             else
                 self:Process(Callbacks, MODE_DONE, unpack(Arguments))
             end
         else
-            self:Process(Callbacks, MODE_FAILED, Index)
+            self:Process(Callbacks, MODE_FAILED, Combined)
         end
 
-        Index = {
-            Slot = 0
-        }
+        return
     end
 
     self.Cache[Data.Port] = Index

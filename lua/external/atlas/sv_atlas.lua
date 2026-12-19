@@ -28,10 +28,28 @@ local util_AddNetworkString = util.AddNetworkString
 local table_concat = table.concat
 local table_insert = table.insert
 
+local MAX_CHUNKS = 32
+local MAX_CHUNK_BYTES = 65535
+local MAX_PAYLOAD_BYTES = 262144
+local MAX_DECOMPRESS_BYTES = 524288
+local MAX_UNPACK_DEPTH = 16
+local MAX_PACKETS_PER_SEC = 60
+
+local string_sub = string.sub
+local CurTime = CurTime
+local IsValid = IsValid
+local istable = istable
+local isstring = isstring
+local pcall = pcall
+local unpack = unpack
+local TypeID = TypeID
+
 Atlas = Atlas or {
     Ports = { },
 
-    Cache = { }
+    Cache = { },
+
+    Rate = { }
 }
 
 util_AddNetworkString("tac-networking")
@@ -82,7 +100,7 @@ function Atlas:Pack(Data, alreadyPacked)
     local Type = TypeID(Data)
 
     -- Skip invalid types.
-    if not Data or Type == TYPE_FUNCTION then 
+    if Data == nil or Type == TYPE_FUNCTION then 
         return 
     end
 
@@ -112,7 +130,7 @@ function Atlas:Pack(Data, alreadyPacked)
             
             local Value = self:Pack(subData, alreadyPacked)
 
-            if Value then
+            if Value ~= nil then
                 Constructed[k] = {
                     Value = Value,
                     Type = TypeID(subData)
@@ -123,24 +141,52 @@ function Atlas:Pack(Data, alreadyPacked)
         return util_Compress(SFS.encode(Constructed))
     end
 	
-	if #Data < 12000 then
+	if #Data < 32000 then
 		return Data
 	end
 
     return util_Compress(Data)
 end
 
-function Atlas:Unpack(Data)
-    -- Attempt decompression.
-    local Decompressed = util_Decompress(Data)
+function Atlas:Unpack(Data, Depth, Budget)
+    Depth = Depth or 0
+
+    if Depth > MAX_UNPACK_DEPTH then
+        return nil, true
+    end
+
+    Budget = Budget or {
+        Remaining = MAX_DECOMPRESS_BYTES
+    }
+
+    if not isstring(Data) then
+        return Data
+    end
+
+    if Budget.Remaining <= 0 then
+        return nil, true
+    end
+
+    -- Attempt decompression with bounded maxSize.
+    local Decompressed = util_Decompress(Data, Budget.Remaining)
     
     -- If decompression fails, return the original data (not compressed).
     if not Decompressed or Decompressed == "" then
         return Data
     end
 
-    -- Try parsing SFS to check if it's a table.
-    local Parsed, Failed = SFS.decode(Decompressed)
+    Budget.Remaining = Budget.Remaining - #Decompressed
+
+    if Budget.Remaining < 0 then
+        return nil, true
+    end
+
+    -- Try parsing SFS safely to check if it's a table.
+    local Ok, Parsed, Failed = pcall(SFS.decode, Decompressed, MAX_DECOMPRESS_BYTES)
+
+    if not Ok then
+        return nil, true
+    end
 
     -- Some weird low number compression bug.
     if not istable(Parsed) then
@@ -155,39 +201,53 @@ function Atlas:Unpack(Data)
     -- Recursive unpacking for nested tables.
     local Constructed = { }
 
-    for k, Data in pairs(Parsed) do
-        if not Data.Value or not Data.Type then
+    for k, Entry in pairs(Parsed) do
+        if not istable(Entry) or Entry.Value == nil or not Entry.Type then
             continue
         end
 
-        if Data.Type == TYPE_STRING then
-            local DecompressedStr = util_Decompress(Data.Value)
+        if Entry.Type == TYPE_STRING then
+            local Value = Entry.Value
 
-            Constructed[k] = tostring((DecompressedStr and DecompressedStr ~= "") and DecompressedStr or Data.Value)
-        elseif Data.Type == TYPE_NUMBER then
-            local Unpacked, Failed = self:Unpack(Data.Value)
+            if isstring(Value) and Budget.Remaining > 0 then
+                local DecompressedStr = util_Decompress(Value, Budget.Remaining)
 
-            if Failed then 
-                return Decompressed, true
+                if DecompressedStr and DecompressedStr ~= "" then
+                    Budget.Remaining = Budget.Remaining - #DecompressedStr
+
+                    if Budget.Remaining < 0 then
+                        return nil, true
+                    end
+
+                    Value = DecompressedStr
+                end
             end
 
-            Constructed[k] = tonumber(Unpacked)
-        elseif Data.Type == TYPE_BOOL then
-            local Unpacked, Failed = self:Unpack(tostring(Data.Value))
+            Constructed[k] = tostring(Value)
+        elseif Entry.Type == TYPE_NUMBER then
+            local Num = tonumber(Entry.Value)
 
-            if Failed then 
-                return Decompressed, true
+            if Num == nil then
+                return nil, true
             end
 
-            Constructed[k] = tostring(Unpacked) == "true"
-        else
-            local Unpacked, Failed = self:Unpack(Data.Value)
+            Constructed[k] = Num
+        elseif Entry.Type == TYPE_BOOL then
+            if type(Entry.Value) == "boolean" then
+                Constructed[k] = Entry.Value
+            else
+                Constructed[k] = tostring(Entry.Value) == "true"
+            end
+        elseif Entry.Type == TYPE_TABLE then
+            local Unpacked, UnpackFailed = self:Unpack(Entry.Value, Depth + 1, Budget)
 
-            if Failed then 
-                return Decompressed, true
+            if UnpackFailed then 
+                return nil, true
             end
 
             Constructed[k] = Unpacked
+        else
+            Constructed[k] = Entry.Value
         end
     end
 
@@ -195,30 +255,41 @@ function Atlas:Unpack(Data)
 end
 
 function Atlas:Split(Data)
-    local Split, Count = { }, 1
+    if not isstring(Data) or #Data == 0 then
+        return { "" }, 1
+    end
 
-    for i = 1, #Data do
-        local Character = Data[i]     
+    local Split, Count = { }, 0
+    local Length = #Data
+    local ChunkSize = 32000
 
-        Split[Count] = Split[Count] or { }
-    
-        if #Split[Count] > 32000 then 
-            Count = Count + 1
-            
-            Split[Count] = { }
-        end
-        
-        table_insert(Split[Count], Character)
+    for i = 1, Length, ChunkSize do
+        Count = Count + 1
+        Split[Count] = string_sub(Data, i, i + ChunkSize - 1)
     end
 
     return Split, Count
 end
 
-function Atlas:Read()
+function Atlas:Read(Length)
+    local ChunkLen = net_ReadUInt(16)
+
+    if not ChunkLen or ChunkLen > MAX_CHUNK_BYTES then
+        return nil
+    end
+
+    if Length and ChunkLen > math.floor(Length / 8) then
+        return nil
+    end
+
     local Data = { }
 
-    Data.Chunk = net_ReadData(net_ReadUInt(16))
+    Data.Chunk = ChunkLen > 0 and net_ReadData(ChunkLen) or ""
     
+    if not isstring(Data.Chunk) then
+        return nil
+    end
+
     Data.Index = net_ReadUInt(8)
     Data.Size  = net_ReadUInt(8)
     Data.Final = net_ReadBool()
@@ -256,7 +327,7 @@ function Atlas:Send(Port, Target, ...)
             end
             
             net_Start("tac-networking")
-                self:Write(table_concat(Split[i]), Size, Checksum, i, Port)
+                self:Write(Split[i], Size, Checksum, i, Port)
             net_Send(Target)
         end)
     end
@@ -272,7 +343,7 @@ function Atlas:Broadcast(Port, ...)
     for i = 1, Size do 
         timer.Simple(i, function()
             net_Start("tac-networking")
-                self:Write(table_concat(Split[i]), Size, Checksum, i, Port)
+                self:Write(Split[i], Size, Checksum, i, Port)
             net_Broadcast()
         end)
     end
@@ -292,10 +363,35 @@ function Atlas:Process(Callbacks, Stage, ...)
     end
 end
 
-function Atlas:Receive(ENT)
-    local Data = self:Read()
+function Atlas:CheckRate(ENT)
+    local Now = CurTime()
+    local Bucket = self.Rate[ENT]
+
+    if not Bucket or Now - Bucket.Window >= 1 then
+        self.Rate[ENT] = {
+            Window = Now,
+            Count = 1
+        }
+        return true
+    end
+
+    Bucket.Count = Bucket.Count + 1
+
+    return Bucket.Count <= MAX_PACKETS_PER_SEC
+end
+
+function Atlas:Receive(ENT, Length)
+    if not IsValid(ENT) or not ENT:IsPlayer() then
+        return
+    end
+
+    if not self:CheckRate(ENT) then
+        return
+    end
+
+    local Data = self:Read(Length)
 	
-    if not Data or not Data.Port then 
+    if not Data or not isstring(Data.Port) or Data.Port == "" then 
         return
     end
 
@@ -308,38 +404,58 @@ function Atlas:Receive(ENT)
     self.Cache[ENT] = self.Cache[ENT] or { }
 
     local Index = self.Cache[ENT][Data.Port] or {
-        Slot = 0
+        Slot = 0,
+        Bytes = 0
     }
 
-    Index.Slot = Index.Slot + 1
+    local NextSlot = Index.Slot + 1
+    local NextBytes = Index.Bytes + #Data.Chunk
 
+    if NextSlot > MAX_CHUNKS or NextBytes > MAX_PAYLOAD_BYTES then
+        self.Cache[ENT][Data.Port] = {
+            Slot = 0,
+            Bytes = 0
+        }
+
+        self:Process(Callbacks, MODE_FAILED, ENT, "")
+        return
+    end
+
+    Index.Slot = NextSlot
+    Index.Bytes = NextBytes
     Index[Index.Slot] = Data.Chunk
+
+    self.Cache[ENT][Data.Port] = Index
 
     self:Process(Callbacks, MODE_PARSING, ENT, Data, Index)
 
     if Data.Final then
-        Index = table_concat(Index, "", 1, Index.Slot)
-        
-        if Data.Checksum == util_CRC(Index) then 
-            local Arguments, Failed = self:Unpack(Index)
+        local Combined = table_concat(Index, "", 1, Index.Slot)
 
-            if Failed then
-                self:Process(Callbacks, MODE_FAILED, ENT, Index)
+        self.Cache[ENT][Data.Port] = {
+            Slot = 0,
+            Bytes = 0
+        }
+        
+        if Data.Checksum == util_CRC(Combined) then 
+            local Arguments, Failed = self:Unpack(Combined)
+
+            if Failed or not istable(Arguments) then
+                self:Process(Callbacks, MODE_FAILED, ENT, Combined)
             else
                 self:Process(Callbacks, MODE_DONE, ENT, unpack(Arguments))
             end
         else
-            self:Process(Callbacks, MODE_FAILED, ENT, Index)
+            self:Process(Callbacks, MODE_FAILED, ENT, Combined)
         end
-
-        Index = {
-            Slot = 0
-        }
     end
-
-    self.Cache[ENT][Data.Port] = Index
 end
 
+hook.Add("PlayerDisconnected", "Atlas.Cleanup", function(ENT)
+    Atlas.Cache[ENT] = nil
+    Atlas.Rate[ENT] = nil
+end)
+
 net_Receive("tac-networking", function(Length, ENT)
-    Atlas:Receive(ENT)
+    Atlas:Receive(ENT, Length)
 end)
