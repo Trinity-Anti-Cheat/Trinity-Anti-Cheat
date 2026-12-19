@@ -3,7 +3,9 @@ function TAC.Punishment.Evaluate(ID, Player, Info, ...)
 		return EVALUATE_FAILED, nil
 	end
 
-	Info = string.format(Info, ...)
+	if select("#", ...) > 0 then
+		Info = string.format(Info, ...)
+	end
 
 	local Config = TAC.Config[ID]
 	local usingFallback = false
