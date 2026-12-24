@@ -15,20 +15,23 @@ function TAC.Batch.Punish(Flags, cID, Player, Message, ...)
 end
 
 function TAC.Batch.StartCommandPlus(Player, cNew, cOld)
-	local Cache = Player:Get("Batch Storage", { })
+	local Cache = Player:Get("Batch Storage")
+
+	if not Cache then
+		Cache = { }
+		Player:Set("Batch Storage", Cache)
+	end
 	
-	table.insert(Cache, {
+	Cache[#Cache + 1] = {
 		cNew = cNew,
 		cOld = cOld
-	})
+	}
 	
 	if #Cache >= 40 then
 		hook.Run("TAC.StartCommandBatch", Player, Cache)
 	
-		Cache = { }
+		Player:Set("Batch Storage", { })
 	end
-		
-	Player:Set("Batch Storage", Cache)
 end
 
 hook.Add("TAC.StartCommandPlus", "TAC.Batch.StartCommandPlus", TAC.Batch.StartCommandPlus)
