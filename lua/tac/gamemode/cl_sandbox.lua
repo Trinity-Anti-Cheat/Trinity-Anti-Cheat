@@ -6,9 +6,9 @@ local ENTITY = _G.FindMetaTable("Entity")
 _G.DarkRP = { }
 
 setmetatable(_G.DarkRP, {
-    __eq = function(...)
-        return TAC.Captures.Stack("DarkRP.__eq")
-    end,
+	__eq = function(...)
+		return TAC.Captures.Stack("DarkRP.__eq")
+	end,
 	
 	__index = function(...)
 		return TAC.Captures.Stack("DarkRP.__index")
@@ -22,7 +22,7 @@ setmetatable(_G.DarkRP, {
 function ENTITY:getDarkRPVar(...)
 	local Caller = debug.getinfo(2)
 
-	if Caller.what == "C" then
+	if Caller and Caller.what == "C" then
 		TAC.Audit(
 			"DarkRP getDarkRPVar called from C/C++ source?", 
 			"DarkRP"
@@ -39,7 +39,7 @@ PLAYER.getDarkRPVar = ENTITY.getDarkRPVar
 function ENTITY:IsDetective(...)
 	local Caller = debug.getinfo(2)
 
-	if Caller.what == "C" then
+	if Caller and Caller.what == "C" then
 		TAC.Audit(
 			"TTT IsDetective called from C/C++ source?", 
 			"TTT"
@@ -54,7 +54,7 @@ PLAYER.IsDetective = ENTITY.IsDetective
 function ENTITY:IsTraitor(...)
 	local Caller = debug.getinfo(2)
 
-	if Caller.what == "C" then
+	if Caller and Caller.what == "C" then
 		TAC.Audit(
 			"TTT IsTraitor called from C/C++ source?", 
 			"TTT"
