@@ -1,11 +1,11 @@
 TAC.Breakers.FarESP = { }
 
 function TAC.Breakers.FarESP.PreventFarESP(Data)
-    if not TAC.Config.FarESP.Enabled then
-        return
-    end
-    
-	if IsValid(Data.Entity) and IsValid(Data.Pos) then
+	if not TAC.Config.FarESP.Enabled then
+		return
+	end
+	
+	if IsValid(Data.Entity) and isvector(Data.Pos) then
 		EmitSound(
 			Data.OriginalSoundName,
 			Data.Pos,
