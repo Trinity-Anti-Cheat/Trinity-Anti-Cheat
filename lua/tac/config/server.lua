@@ -162,11 +162,11 @@ Config.Logging = {
 	
 	DBQuery = function(Player, Type, Message)
 		return string.format(
-            "INSERT INTO trinity_db( sid, type, text ) VALUES( %s, %s, %s )",
-            sql.SQLStr(User:SteamID64()),
-            sql.SQLStr(Type),
-            sql.SQLStr(Message)
-        )
+			"INSERT INTO trinity_db( sid, type, text ) VALUES( %s, %s, %s )",
+			sql.SQLStr(Player:SteamID64()),
+			sql.SQLStr(Type),
+			sql.SQLStr(Message)
+		)
 	end,
 	
 	Callback = function(Player, Type, Text)
