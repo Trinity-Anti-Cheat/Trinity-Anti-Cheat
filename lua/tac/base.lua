@@ -21,20 +21,20 @@ function TAC.StandardAngle(Yaw)
 end
 
 function TAC.Mean(Data)
-    local Sum, Count = 0, 0
+	local Sum, Count = 0, 0
 
-    for k, Value in ipairs(Data) do
-        if isnumber(Value) then
-            Sum = Sum + Value
-            Count = Count + 1
-        end
-    end
+	for k, Value in ipairs(Data) do
+		if isnumber(Value) then
+			Sum = Sum + Value
+			Count = Count + 1
+		end
+	end
 
-    if Count > 0 then
-        return Sum / Count
-    else
-        return 0 
-    end
+	if Count > 0 then
+		return Sum / Count
+	else
+		return 0 
+	end
 end
 
 function TAC.Fix(Text)
@@ -62,13 +62,13 @@ end
 function TAC.Random(Length)
 	Length = Length or math.random(20, 40)
 	
-	local Text = ""
+	local Buffer = { }
 	
 	for i = 1, Length do
-		Text = Text .. string.char(math.random(97, 122))
+		Buffer[i] = string.char(math.random(97, 122))
 	end
 	
-	return Text
+	return table.concat(Buffer)
 end
 
 function TAC.Enum(...)

@@ -143,13 +143,13 @@ TAC.SIGNITURE_GOLD = Color(245,194,71)
 function TAC.Random(Length)
 	Length = Length or math.random(20, 40)
 	
-	local Text = ""
+	local Buffer = { }
 	
 	for i = 1, Length do
-		Text = Text .. string.char(math.random(97, 122))
+		Buffer[i] = string.char(math.random(97, 122))
 	end
 	
-	return Text
+	return table.concat(Buffer)
 end
 
 function TAC.Size(Table)
