@@ -81,6 +81,8 @@ function TAC.Bitwise(Value, Mask)
 	return tobool(bit.band(Value, Mask))
 end
 
+local EyeTraceInfo = { }
+
 function TAC.EyeTrace(Player, noFrame, Direction)
 	local Time = CurTime()
 
@@ -92,19 +94,25 @@ function TAC.EyeTrace(Player, noFrame, Direction)
 	
 	Direction = Direction or Player:GetAimVector()
 
-	local Info = { }
-	Info.start = Player:EyePos()
-	Info.endpos = Info.start + (Direction * 32768)
-	Info.filter = Player
+	local Start = Player:EyePos()
+	EyeTraceInfo.start = Start
+	EyeTraceInfo.endpos = Start + (Direction * 32768)
+	EyeTraceInfo.filter = Player
 	
-	Trace = {
-		Trace = util.TraceLine(Info),
-		Frame = Time
-	}
+	local Result = util.TraceLine(EyeTraceInfo)
+
+	if Trace then
+		Trace.Trace = Result
+		Trace.Frame = Time
+	else
+		Trace = {
+			Trace = Result,
+			Frame = Time
+		}
+		Player:Set("Eye Trace", Trace)
+	end
 	
-	Player:Set("Eye Trace", Trace)
-	
-	return Trace.Trace
+	return Result
 end
 
 function TAC.IP(Player)
