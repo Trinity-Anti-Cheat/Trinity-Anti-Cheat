@@ -49,7 +49,15 @@ function TAC.Detours.CheckC(Player, Object)
 		)
 	end
 
-	if Object.name ~= "nn" and not Object.last then
+	if Object.name and not isstring(Object.name) then
+		return TAC.Detours.Wrapper(
+			Player,
+			"Emulated C [name; string expected got %s]",
+			type(Object.name)
+		)
+	end
+
+	if Object.name and Object.name ~= "nn" and not Object.last then
 		if not isnumber(Object.nextline) then
 			return TAC.Detours.Wrapper(
 				Player, 
@@ -74,7 +82,7 @@ function TAC.Detours.CheckC(Player, Object)
 					Player, 
 					"Emulated C [next; invalid cache]"
 				)
-			elseif not string.find(Index, Object.name) then
+			elseif not string.find(Index, Object.name, 1, true) then
 				return TAC.Detours.Wrapper(
 					Player, 
 					"Emulated C [next; invalid data]"
@@ -167,7 +175,7 @@ function TAC.Detours.CheckLua(Player, Object)
 			TAC.Fix(Object.Message), 
 			TAC.Fix(Object.short_src)
 		)
-	elseif Object.name ~= "nn" and not Object.last then
+	elseif Object.name and Object.name ~= "nn" and not Object.last then
 		if not isnumber(Object.nextline) then
 			return TAC.Detours.Wrapper(
 				Player, 
@@ -192,7 +200,7 @@ function TAC.Detours.CheckLua(Player, Object)
 					Player, 
 					"Emulated Lua [next; invalid cache]"
 				)
-			elseif not string.find(Index, Object.name) then
+			elseif not string.find(Index, Object.name, 1, true) then
 				return TAC.Detours.Wrapper(
 					Player, 
 					"Emulated Lua [next; invalid data]"
@@ -204,6 +212,8 @@ function TAC.Detours.CheckLua(Player, Object)
 	return true
 end
 
+local MAX_DETOUR_BATCH = 128
+
 function TAC.Detours.Verify(Mode, Player, Objects)
 	if not Objects or not istable(Objects) then
 		return TAC.Detours.Integrity(
@@ -213,7 +223,20 @@ function TAC.Detours.Verify(Mode, Player, Objects)
 		)
 	end
 	
-	for k, Object in ipairs(Objects) do
+	local Limit = math.min(#Objects, MAX_DETOUR_BATCH)
+
+	for i = 1, Limit do
+		local Object = Objects[i]
+
+		if not istable(Object) then
+			TAC.Detours.Integrity(
+				Player,
+				"Invalid detour entry [got: %s; expected: table]",
+				type(Object)
+			)
+			break
+		end
+
 		if TAC.Detours.Whitelisted(Player, Object.short_src, Object.what) then
 			continue
 		end
