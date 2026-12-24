@@ -184,8 +184,11 @@ function TAC.Format(Token, Text, jsonSafe)
 	}
 
 	if jsonSafe then
-		for k,v in pairs(Interpolate) do 
-			Interpolate[k] = string.Replace(v, "\"", "'")
+		for k, v in pairs(Interpolate) do 
+			local Str = tostring(v)
+			Str = string.Replace(Str, "\\", "\\\\")
+			Str = string.Replace(Str, "\"", "'")
+			Interpolate[k] = Str
 		end
 	end
 	
