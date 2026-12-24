@@ -4,17 +4,12 @@ function TAC.InputGuard.Verify(Config, Object, CUserCMD)
 	-- Verify angles.
 	
 	local Angles = Object.Angles - CUserCMD:GetViewAngles()
-	
-	local Offset = Angle(
-		Config.Offset,
-		Config.Offset,
-		Config.Offset
-	)
+	local Offset = Config.Offset
 	
 	Angles.x = math.abs(Angles.x)
 	Angles.y = math.abs(Angles.y)
 		
-	if Config.Angles and Angles.x >= Offset.x and Angles.y >= Offset.y then
+	if Config.Angles and Angles.x >= Offset and Angles.y >= Offset then
 		TAC.Flag("Input Guard Angles", "Input Guard [angles; offset: %s]", tostring(Angles))
 	end
 	
@@ -34,6 +29,10 @@ function TAC.InputGuard.Verify(Config, Object, CUserCMD)
 end
 
 function TAC.InputGuard.StartCommand(Player, CUserCMD)
+	if not TAC.Config.InputGuard.Enabled then
+		return
+	end
+
 	TAC.InputGuard.Storage = {
 		Angles = CUserCMD:GetViewAngles(),
 		Buttons = CUserCMD:GetButtons(),
@@ -56,10 +55,13 @@ function TAC.InputGuard.SetupMove(Player, CMoveData, CUserCMD)
 
 	if Object and IsFirstTimePredicted() then
 		Player = GetPredictionPlayer()
-		CUserCMD = Player:GetCurrentCommand()
-	
-		if not CUserCMD:IsForced() then
-			TAC.InputGuard.Verify(Config, Object, CUserCMD)
+
+		if IsValid(Player) then
+			CUserCMD = Player:GetCurrentCommand()
+		
+			if CUserCMD and not CUserCMD:IsForced() then
+				TAC.InputGuard.Verify(Config, Object, CUserCMD)
+			end
 		end
 		
 		TAC.InputGuard.Storage = nil
