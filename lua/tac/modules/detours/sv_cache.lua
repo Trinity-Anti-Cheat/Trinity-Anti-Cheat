@@ -1,57 +1,85 @@
-function TAC.Detours.File(Directory)
-	if not Directory then 
-		return {
-			Exists = false,
-			Lines = 0
-		}
+local MissingEntry = {
+	Exists = false,
+	Lines = 0
+}
+
+local function NormalizePath(Directory)
+	if not isstring(Directory) or #Directory == 0 then
+		return nil
 	end
 
-	Directory = string.TrimLeft(Directory, "lua/")
-	
+	Directory = string.gsub(Directory, "\\", "/")
+
+	if string.find(Directory, "..", 1, true) then
+		return nil
+	end
+
+	if string.StartWith(Directory, "lua/") then
+		Directory = string.sub(Directory, 5)
+	end
+
 	if string.StartWith(Directory, "addons/") then
-		Directory = string.Split(Directory, "/")
-		
-		for i = 1, 3 do
-			table.remove(Directory, 1)
+		local Split = string.Split(Directory, "/")
+
+		if #Split > 3 then
+			Directory = table.concat(Split, "/", 4)
 		end
-		
-		Directory = table.concat(Directory, "/")
-	end
-	
-	Directory = string.TrimLeft(Directory, "gamemodes/")
-	
-	TAC.Detours.Cache[Directory] = {
-		Exists = false,
-		Lines = 0
-	}
-	
-	local Exists = file.Exists(Directory, "LUA")
-	
-	TAC.Detours.Cache[Directory].Exists = Exists
-
-	if not Exists then
-		return TAC.Detours.Cache[Directory]
-	end
-	
-	local Code = file.Read(Directory, "LUA")
-	
-	if not Code then
-		return TAC.Detours.Cache[Directory]
 	end
 
-	Code = string.gsub(Code, "\r\n", "\n")
-	Code = string.gsub(Code, "\r", "\n")
+	if string.StartWith(Directory, "gamemodes/") then
+		Directory = string.sub(Directory, 11)
+	end
 
-	TAC.Detours.Cache[Directory].Split = string.Split(Code, "\n")
-	TAC.Detours.Cache[Directory].Lines = #TAC.Detours.Cache[Directory].Split
-	
-	return TAC.Detours.Cache[Directory]
+	return Directory
 end
 
-function TAC.Detours.Get(Directory)
+function TAC.Detours.File(Directory)
+	Directory = NormalizePath(Directory)
+
+	if not Directory then
+		return MissingEntry
+	end
+
 	if TAC.Detours.Cache[Directory] then
 		return TAC.Detours.Cache[Directory]
 	end
-	
-	return TAC.Detours.File(Directory)
+
+	local Exists = file.Exists(Directory, "LUA")
+
+	if not Exists then
+		return MissingEntry
+	end
+
+	local Entry = {
+		Exists = true,
+		Lines = 0
+	}
+
+	local Code = file.Read(Directory, "LUA")
+
+	if Code then
+		Code = string.gsub(Code, "\r\n", "\n")
+		Code = string.gsub(Code, "\r", "\n")
+
+		Entry.Split = string.Split(Code, "\n")
+		Entry.Lines = #Entry.Split
+	end
+
+	TAC.Detours.Cache[Directory] = Entry
+
+	return Entry
+end
+
+function TAC.Detours.Get(Directory)
+	local Normalized = NormalizePath(Directory)
+
+	if not Normalized then
+		return MissingEntry
+	end
+
+	if TAC.Detours.Cache[Normalized] then
+		return TAC.Detours.Cache[Normalized]
+	end
+
+	return TAC.Detours.File(Normalized)
 end
