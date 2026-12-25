@@ -133,7 +133,7 @@ end
 hook.Add("Tick", "TAC.Breakers.PVS.Run", TAC.Breakers.PVS.Run)
 
 concommand.Add("tac_recompute_pvs", function(Player)
-	if Player and not Player:IsSuperAdmin() then
+	if IsValid(Player) and not Player:IsSuperAdmin() then
 		TAC.API.Alert(
 			Player,
 			"This command is restricted to Super Admin only",
