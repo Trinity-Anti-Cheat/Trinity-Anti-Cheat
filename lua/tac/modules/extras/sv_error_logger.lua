@@ -5,7 +5,7 @@ function TAC.Extra.Errors(Error, Player, Stack, Name)
 		return
 	end
 	
-	local Source = string.Split(Error, ":")[1]
+	local Source = string.match(Error, "^([^:]+)")
 
 	if Source then
 		TAC.Punishment.Wrapper("Errors", Player, "Error [source: %s]", TAC.Fix(Source))
