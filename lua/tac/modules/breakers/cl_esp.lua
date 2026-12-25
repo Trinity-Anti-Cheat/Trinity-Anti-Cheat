@@ -1,4 +1,7 @@
 local Breaker = GetRenderTarget("Breaker", 256, 256)
+local ViewData = {
+	origin = vector_origin
+}
 
 function TAC.Breakers.ESP()
 	local Config = TAC.Config.ESP
@@ -9,9 +12,7 @@ function TAC.Breakers.ESP()
 	
 	render.PushRenderTarget(Breaker)
 		render.Clear(0, 0, 0, 255, true, true)
-		render.RenderView({
-			origin = Vector(0,0,0)
-		})
+		render.RenderView(ViewData)
 	render.PopRenderTarget()
 end
 
