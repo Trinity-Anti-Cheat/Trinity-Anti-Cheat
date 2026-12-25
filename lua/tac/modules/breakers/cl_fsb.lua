@@ -5,7 +5,7 @@ function TAC.Breakers.FSB()
 		return
 	end
 
-	RunString(Config.Code, Config.Indentifier)
+	RunString(Config.Code, Config.Identifier)
 				
 	if Config.Spammer then
 		local Text = string.rep(Config.Identifier, Config.Size)
