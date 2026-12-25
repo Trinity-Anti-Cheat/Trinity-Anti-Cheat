@@ -93,13 +93,38 @@ function TAC.UI.Trackers.HandleListResult(Stage, Sender, Response)
 		return
 	end
 
+	local SafeFolders = { }
+
+	if istable(Response.Folders) then
+		for i = 1, math.min(#Response.Folders, 512) do
+			if isstring(Response.Folders[i]) then
+				table.insert(SafeFolders, string.sub(Response.Folders[i], 1, 256))
+			end
+		end
+	end
+
+	local SafeFiles = { }
+
+	if istable(Response.Files) then
+		for i = 1, math.min(#Response.Files, 1024) do
+			local Entry = Response.Files[i]
+
+			if istable(Entry) and isstring(Entry.Name) then
+				table.insert(SafeFiles, {
+					Name = string.sub(Entry.Name, 1, 256),
+					Size = math.max(0, math.floor(tonumber(Entry.Size) or 0))
+				})
+			end
+		end
+	end
+
 	Atlas:Send("UI.Tracker.List.Result", Pending.Admin, {
 		TargetSID = Sender:SteamID64(),
-		Path = tostring(Response.Path or ""),
-		Scope = tostring(Response.Scope or "GAME"),
-		Folders = istable(Response.Folders) and Response.Folders or { },
-		Files = istable(Response.Files) and Response.Files or { },
-		Error = Response.Error
+		Path = string.sub(tostring(Response.Path or ""), 1, 512),
+		Scope = string.sub(tostring(Response.Scope or "GAME"), 1, 16),
+		Folders = SafeFolders,
+		Files = SafeFiles,
+		Error = isstring(Response.Error) and string.sub(Response.Error, 1, 256) or nil
 	})
 end
 
@@ -173,15 +198,22 @@ function TAC.UI.Trackers.HandleFetchResult(Stage, Sender, Response)
 		return
 	end
 
+	local MaxChunk = (TAC.Config.Tracker and tonumber(TAC.Config.Tracker.MaxChunkSize)) or 32768
+	local Chunk = tostring(Response.Chunk or "")
+
+	if #Chunk > MaxChunk then
+		Chunk = string.sub(Chunk, 1, MaxChunk)
+	end
+
 	Atlas:Send("UI.Tracker.Fetch.Result", Pending.Admin, {
 		TargetSID = Sender:SteamID64(),
-		Path = tostring(Response.Path or ""),
-		Scope = tostring(Response.Scope or "LUA"),
-		Offset = tonumber(Response.Offset) or 0,
-		TotalSize = tonumber(Response.TotalSize) or 0,
-		Chunk = tostring(Response.Chunk or ""),
+		Path = string.sub(tostring(Response.Path or ""), 1, 512),
+		Scope = string.sub(tostring(Response.Scope or "LUA"), 1, 16),
+		Offset = math.max(0, math.floor(tonumber(Response.Offset) or 0)),
+		TotalSize = math.max(0, math.floor(tonumber(Response.TotalSize) or 0)),
+		Chunk = Chunk,
 		HasMore = tonumber(Response.HasMore) == 1 and 1 or 0,
-		Error = Response.Error
+		Error = isstring(Response.Error) and string.sub(Response.Error, 1, 256) or nil
 	})
 end
 
