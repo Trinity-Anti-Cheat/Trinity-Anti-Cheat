@@ -6,24 +6,32 @@ TAC.Breakers.PVS = {
 local Vector = Vector
 
 local util_TraceLine = util.TraceLine
+local util_IsInWorld = util.IsInWorld
 local player_Iterator = player.Iterator
-local ents_FindInPVS = ents.FindInPVS
+
+local TraceFilter = { nil, nil }
+local TraceOutput = { }
+local TraceConfig = {
+	mask = MASK_VISIBLE,
+	filter = TraceFilter,
+	output = TraceOutput
+}
 
 function TAC.Breakers.PVS.BuildOffset()
 	TAC.Breakers.PVS.Offsets = { }
 
 	local Size, Squared = TAC.Config.PVS.squareSize, TAC.Config.PVS.squaredSize
 
-    for i = -Size, Size do
-        for k = -Size, Size do
-            for v = -Size, Size do				
+	for i = -Size, Size do
+		for k = -Size, Size do
+			for v = -Size, Size do
 				table.insert(
 					TAC.Breakers.PVS.Offsets, 
 					Vector(i * Squared, k * Squared, v * Squared)
 				)
-            end
-        end
-    end
+			end
+		end
+	end
 end
 
 function TAC.Breakers.PVS.Set(Player, ENT, Status)
@@ -36,51 +44,55 @@ function TAC.Breakers.PVS.Set(Player, ENT, Status)
 	end
 end
 
-function TAC.Breakers.PVS.Check(Player, Position, Target)
-	local Trace = util_TraceLine({
-		start = Position,
-		endpos = Target:EyePos(),
-		mask = MASK_VISIBLE,
-		filter = {
-			Player, 
-			Target
-		}
-	})
+function TAC.Breakers.PVS.Check(Player, Position, Target, TargetEye)
+	TraceFilter[1] = Player
+	TraceFilter[2] = Target
+	TraceConfig.start = Position
+	TraceConfig.endpos = TargetEye or Target:EyePos()
 
-	return not Trace.Hit or Trace.Entity == Target
+	util_TraceLine(TraceConfig)
+
+	return not TraceOutput.Hit or TraceOutput.Entity == Target
 end
 
 function TAC.Breakers.PVS.Predict(Player)
 	-- No, we won't do any AABB checks in here since it would be 
 	-- too expensive.
 
-    local Data, Index = { }, 1
+	local Data, Index = { }, 1
 
-    local Gravity   = Player:GetGravity()
-    local Velocity  = Player:GetVelocity()
-    local Position  = Player:EyePos()
+	local Gravity = Player:GetGravity()
+	local Velocity = Player:GetVelocity()
+	local Position = Player:EyePos()
 
 	-- Insert squared size.
-    if not TAC.Breakers.PVS.Offsets then
+	if not TAC.Breakers.PVS.Offsets then
 		TAC.Breakers.PVS.BuildOffset()
 	end
 	
-    for i = 1, #TAC.Breakers.PVS.Offsets do
-		local Offset = TAC.Breakers.PVS.Offsets[i]
-		
-		Data[Index] = Position + Offset
-		
-		Index = Index + 1
-    end
+	local Offsets = TAC.Breakers.PVS.Offsets
+
+	for i = 1, #Offsets do
+		local Point = Position + Offsets[i]
+
+		if util_IsInWorld(Point) then
+			Data[Index] = Point
+			Index = Index + 1
+		end
+	end
 
 	-- Insert tick.
-    local Tick = TAC.Breakers.PVS.Interval + (Player:Ping() / 1000) * TAC.Config.PVS.intervalScale
+	local Tick = TAC.Breakers.PVS.Interval + (Player:Ping() / 1000) * TAC.Config.PVS.intervalScale
 
-    Velocity = Velocity + (-vector_up * Gravity * Tick)
+	Velocity = Velocity + (-vector_up * Gravity * Tick)
 
-    Data[Index] = Position + Velocity * Tick
+	local Predicted = Position + Velocity * Tick
 
-    return Data
+	if util_IsInWorld(Predicted) then
+		Data[Index] = Predicted
+	end
+
+	return Data
 end
 
 function TAC.Breakers.PVS.Run()
@@ -102,24 +114,18 @@ function TAC.Breakers.PVS.Run()
 
 	for k, Player in player_Iterator() do
 		local Positions = TAC.Breakers.PVS.Predict(Player)
+		local PosCount = #Positions
 
-		local PVS = ents_FindInPVS(Player)
-
-		for i = 1, #PVS do 
-			local Target = PVS[i]
-		
-			if not Target:IsPlayer() or Target == Player then
+		for j, Target in player_Iterator() do
+			if Target == Player or not Player:TestPVS(Target) then
 				continue
 			end
 			
+			local TargetEye = Target:EyePos()
 			local Validated = false
 
-			for k = 1, #Positions do
-				if not util.IsInWorld(Positions[k]) then
-					continue
-				end
-
-				if TAC.Breakers.PVS.Check(Player, Positions[k], Target) then
+			for i = 1, PosCount do
+				if TAC.Breakers.PVS.Check(Player, Positions[i], Target, TargetEye) then
 					Validated = true
 					break
 				end
