@@ -22,7 +22,11 @@ local function Scan()
 	end
 	
 	for Hook, Sub in pairs(Table) do
-		Cache[Hook] = Cache[Hook] or { }
+		if not Cache[Hook] then
+			Cache[Hook] = setmetatable({ }, {
+				__mode = "k"
+			})
+		end
 
 		for Name, Func in pairs(Sub) do
 			if Cache[Hook][Func] then
