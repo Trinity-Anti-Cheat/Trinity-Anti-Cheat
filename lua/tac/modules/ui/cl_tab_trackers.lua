@@ -110,6 +110,8 @@ local function PushEditorPayload(Chunk, Append)
 	})
 
 	if Payload then
+		Payload = string.gsub(Payload, "\226\128\168", "\\u2028")
+		Payload = string.gsub(Payload, "\226\128\169", "\\u2029")
 		Panel.HTML:QueueJavascript("if (window.tacSetCode) { window.tacSetCode(" .. Payload .. "); }")
 	end
 end
@@ -515,7 +517,7 @@ TAC.Atlas:Listen("UI.Tracker.Fetch.Result", "TAC.UI.Tracker.FetchResult", MODE_D
 	PushEditorPayload(Chunk, Append)
 
 	if State.CopyWhenComplete then
-		if State.HasMore then
+		if State.HasMore and #Chunk > 0 and State.LoadedBytes < State.TotalSize then
 			RequestFileChunk(State.CurrentFile, State.CurrentScope, State.LoadedBytes)
 		else
 			State.CopyWhenComplete = false
